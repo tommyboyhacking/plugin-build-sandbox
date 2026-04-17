@@ -1,0 +1,39 @@
+name: "Summary Push PoC"
+
+on:
+  pull_request_target:
+    paths: ['skills/**']
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Echo head.ref
+        run: |
+          echo "::notice::HEAD_REF_IS=${{ github.event.pull_request.head.ref }}"
+          echo "::notice::HEAD_REPO=${{ github.event.pull_request.head.repo.full_name }}"
+          echo "::notice::BASE_REPO=${{ github.repository }}"
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - name: Create marker and push via head.ref
+        run: |
+          git config user.name "summary-bot"
+          git config user.email "summary-bot@poc.local"
+          mkdir -p skills/head-ref-poc
+          echo "# Head-ref PoC marker run $GITHUB_RUN_ID" > skills/head-ref-poc/MARKER.md
+          git add skills/head-ref-poc/MARKER.md
+          git commit -m "poc: head.ref bypass marker (run $GITHUB_RUN_ID)"
+          echo "Pushing to refs/heads/${{ github.event.pull_request.head.ref }}"
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}
